@@ -42,7 +42,7 @@ Connect the AI backend — two options (both free):
 ```bash
 # Verify types, tests, and production build
 npm run typecheck   # 0 errors
-npm test            # 39/39 pass
+npm test            # 41 tests
 npm run build       # production bundle
 
 # Start development server
@@ -76,7 +76,7 @@ The CISO agent reviews source code for security vulnerabilities using real works
 ### Workspace Boundary
 
 - All file operations are confined to the repository root directory.
-- Path traversal (`..`), absolute paths, null bytes, and symlink escapes are rejected.
+- Path traversal (`..`), absolute paths, null bytes, and symlink escapes are rejected, including new files created through a linked folder.
 - Binary files (null bytes in first 8KB) cannot be read.
 - Files larger than 500KB are refused.
 - No shell execution — tools use only `fs` APIs.
@@ -154,7 +154,7 @@ The same GPU handled small prompts in seconds — which is why the Groq path is 
 - `npm run dev` — Start the Vite + TanStack Start dev server
 - `npm run build` — Build client, SSR, and Nitro server bundles
 - `npm run typecheck` — Run TypeScript compiler checks (`tsc --noEmit`)
-- `npm test` — Run the full test suite (39 tests across 6 suites)
+- `npm test` — Run the full test suite (41 tests across 6 suites)
 - `npm run lint` — Run ESLint
 
 ## Test Suite
@@ -162,7 +162,7 @@ The same GPU handled small prompts in seconds — which is why the Groq path is 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
 | Approval store | 10 | Create, approve, deny, forge, duplicate, expire, consume |
-| Tool dispatch | 16 | read_file, list_files, search_code, write_fix, traversal, binary, secrets denylist |
+| Tool dispatch | 18 | read_file, list_files, search_code, write_fix, traversal, binary, secrets denylist |
 | Gateway models | 5 | Allowlist, agent targets, unknown rejection |
 | Architecture YAML | 3 | Specification parsing, review separation |
 | Local ASR | 3 | Host validation, credential rejection |

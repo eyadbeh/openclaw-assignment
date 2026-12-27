@@ -10,6 +10,11 @@ export const Route = createFileRoute("/api/agent/approve")({
         const json = (body: unknown, status = 200) =>
           new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
+        // Browsers send Origin on every POST, so this stops another site from approving a write.
+        const origin = request.headers.get("origin");
+        const sameOrigin = !origin || (URL.canParse(origin) && new URL(origin).host === new URL(request.url).host);
+        if (!sameOrigin) return json({ error: "Cross-origin approval is not allowed" }, 403);
+
         let proposalId: string;
         let approved: boolean;
         try {
