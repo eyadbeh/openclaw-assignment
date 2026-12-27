@@ -1,5 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { dispatchTool, isKnownTool } from "./tools.server.ts";
 
 describe("tool dispatch", () => {
@@ -66,6 +69,30 @@ describe("tool dispatch", () => {
     });
     assert.equal(result.ok, false);
     assert.match(result.output, /sensitive/i);
+  });
+
+  it("write_fix cannot create files through a link that leaves the workspace", async (t) => {
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), "outside-"));
+    const folderLink = `linked-folder-${process.pid}`;
+    const danglingLink = `dangling-link-${process.pid}`;
+    t.after(() => Promise.all([outside, folderLink, danglingLink].map((p) => fs.rm(p, { recursive: true, force: true }))));
+    await fs.symlink(outside, folderLink, "dir");
+    await fs.symlink(path.join(outside, "missing.txt"), danglingLink);
+
+    for (const target of [`${folderLink}/new.txt`, `${folderLink}/a/b/new.txt`, danglingLink]) {
+      const result = await dispatchTool({ tool: "write_fix", args: { path: target, content: "x", description: "x" } });
+      assert.equal(result.ok, false, target);
+      assert.match(result.output, /symlink/i, target);
+    }
+    assert.deepEqual(await fs.readdir(outside), []);
+  });
+
+  it("write_fix can still propose a new file in a new folder", async () => {
+    const result = await dispatchTool({
+      tool: "write_fix",
+      args: { path: "src/new-folder/new-file.ts", content: "x", description: "x" },
+    });
+    assert.equal(result.ok, true);
   });
 
   it("list_files returns real directory entries", async () => {

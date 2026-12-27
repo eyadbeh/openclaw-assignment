@@ -68,22 +68,30 @@ export async function resolveSafe(userPath: string): Promise<string> {
     throw new WorkspaceBoundaryError("Access to sensitive files (secrets, key material, .git) is not allowed.");
   }
 
-  // Follow symlinks and re-check.
-  let real: string;
-  try {
-    real = await fs.realpath(resolved);
-  } catch {
-    // File may not exist yet (for write_fix targets). That's OK — the
-    // pre-realpath check already confirmed the *intended* path is inside.
-    return resolved;
-  }
-
+  // Follow symlinks and re-check. A write_fix target may not exist yet, so its
+  // nearest existing parent is checked instead: that folder can be a symlink too.
+  const real = await realpathOfNearestExisting(resolved);
   const realRoot = await fs.realpath(root);
   if (!isWithin(realRoot, real)) {
     throw new WorkspaceBoundaryError("Path follows a symlink outside the repository workspace.");
   }
+  if (isSensitiveRelative(path.relative(realRoot, real))) {
+    throw new WorkspaceBoundaryError("Access to sensitive files (secrets, key material, .git) is not allowed.");
+  }
 
   return resolved;
+}
+
+async function realpathOfNearestExisting(target: string): Promise<string> {
+  try {
+    return await fs.realpath(target);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    // A link whose target is missing would be created by a write, wherever it points.
+    const isDanglingLink = await fs.lstat(target).then((stat) => stat.isSymbolicLink(), () => false);
+    if (isDanglingLink) throw new WorkspaceBoundaryError("Path follows a broken symlink.");
+    return realpathOfNearestExisting(path.dirname(target));
+  }
 }
 
 /** Case-insensitive on Windows. */
